@@ -99,6 +99,12 @@ export function ensureAlertsLoaded(): Promise<void> {
 }
 
 let saving: Promise<void> = Promise.resolve();
+/**
+ * Counts the Owner's changes, so an answer from Laravel that was asked for before a newer change
+ * (4.3's refresh on opening, or an earlier save) doesn't put the older value back.
+ */
+let settingsEdits = 0;
+let vipEdits = 0;
 
 async function change(patch: Partial<SavedAlerts>): Promise<void> {
   await ensureAlertsLoaded();
@@ -126,12 +132,20 @@ function ownerSession() {
 export async function refreshAlerts(): Promise<boolean> {
   const owner = ownerSession();
   if (!owner) return false;
+  const edits = { settings: settingsEdits, vips: vipEdits };
   try {
     const [settings, vips] = await Promise.all([
       api.getAlertSettings(owner.server, owner.token),
       api.listVipContacts(owner.server, owner.token),
     ]);
-    await change({ settings: { ...DEFAULT_ALERT_SETTINGS, ...settings }, vips });
+    // Changed while asking: those saves bring Laravel's newer answer themselves.
+    await change({
+      settings:
+        edits.settings === settingsEdits
+          ? { ...DEFAULT_ALERT_SETTINGS, ...settings }
+          : store().settings,
+      vips: edits.vips === vipEdits ? vips : store().vips,
+    });
     return true;
   } catch {
     return false;
@@ -143,14 +157,20 @@ export async function saveAlertSettings(patch: Partial<AlertSettings>): Promise<
   const owner = ownerSession();
   if (!owner) return false;
   await ensureAlertsLoaded();
+  const edit = ++settingsEdits;
   const before = store().settings;
   await change({ settings: { ...before, ...patch } });
   try {
     const saved = await api.putAlertSettings(owner.server, owner.token, patch);
-    await change({ settings: { ...DEFAULT_ALERT_SETTINGS, ...saved } });
+    // A newer change is on its way; its answer is the one to keep.
+    if (edit === settingsEdits) await change({ settings: { ...DEFAULT_ALERT_SETTINGS, ...saved } });
     return true;
   } catch {
-    await change({ settings: before });
+    // Put back only what this change touched, keeping any newer change.
+    const undo = Object.fromEntries(
+      Object.keys(patch).map((key) => [key, before[key as keyof AlertSettings]]),
+    ) as Partial<AlertSettings>;
+    await change({ settings: { ...store().settings, ...undo } });
     return false;
   }
 }
@@ -160,14 +180,18 @@ export async function setVipEnabled(id: number, enabled: boolean): Promise<boole
   const owner = ownerSession();
   if (!owner) return false;
   await ensureAlertsLoaded();
-  const before = store().vips;
-  await change({ vips: before.map((vip) => (vip.id === id ? { ...vip, enabled } : vip)) });
+  vipEdits++;
+  const was = store().vips.find((vip) => vip.id === id)?.enabled;
+  const setEnabled = (on: boolean | undefined) =>
+    store().vips.map((vip) => (vip.id === id && on !== undefined ? { ...vip, enabled: on } : vip));
+  await change({ vips: setEnabled(enabled) });
   try {
     const saved = await api.updateVipContact(owner.server, owner.token, id, { enabled });
     await change({ vips: store().vips.map((vip) => (vip.id === id ? saved : vip)) });
     return true;
   } catch {
-    await change({ vips: before });
+    // Put back only this VIP's switch, keeping changes to the others.
+    await change({ vips: setEnabled(was) });
     return false;
   }
 }
@@ -180,6 +204,7 @@ export async function saveVip(id: number | null, body: VipContactBody): Promise<
   const owner = ownerSession();
   if (!owner) throw new Error('The Owner is not unlocked.');
   await ensureAlertsLoaded();
+  vipEdits++;
   const saved =
     id == null
       ? await api.createVipContact(owner.server, owner.token, body)
@@ -193,6 +218,7 @@ export async function saveVip(id: number | null, body: VipContactBody): Promise<
 export async function deleteVip(id: number): Promise<void> {
   const owner = ownerSession();
   if (!owner) throw new Error('The Owner is not unlocked.');
+  vipEdits++;
   await api.deleteVipContact(owner.server, owner.token, id);
   await change({ vips: store().vips.filter((vip) => vip.id !== id) });
 }
@@ -212,5 +238,7 @@ export async function clearAlerts() {
 export function resetAlertsRuntime() {
   loading = null;
   saving = Promise.resolve();
+  settingsEdits = 0;
+  vipEdits = 0;
   store().set({ ...empty(), loaded: false });
 }

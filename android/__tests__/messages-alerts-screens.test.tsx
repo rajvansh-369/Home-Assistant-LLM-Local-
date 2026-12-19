@@ -3,7 +3,7 @@
 // expo-notifications are the Jest mocks.
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 
 import AsterSystem, { type CapturedThread } from '../modules/aster-system';
@@ -12,7 +12,12 @@ import Settings from '@/app/(tabs)/settings';
 import { finishFirstRun, resetFirstRun, signIn, unlockOwner } from '@/features/first-run/actions';
 import { useFirstRunStore } from '@/features/first-run/store';
 import { readDeviceUploads, resetDeviceUploadsRuntime } from '@/features/location/uploads';
-import { refreshAlerts, resetAlertsRuntime, useAlertsStore } from '@/features/messages/alerts';
+import {
+  refreshAlerts,
+  resetAlertsRuntime,
+  saveAlertSettings,
+  useAlertsStore,
+} from '@/features/messages/alerts';
 import { AlertsScreen } from '@/features/messages/AlertsScreen';
 import { alerts as copy, notifications as noticeCopy, vipEditor } from '@/features/messages/copy';
 import {
@@ -24,7 +29,7 @@ import {
 import { refreshThreads, resetThreadsRuntime } from '@/features/messages/threads';
 import { VipEditor } from '@/features/messages/VipEditor';
 import { settings as settingsCopy } from '@/features/settings/copy';
-import { api, ApiError } from '@/services/api';
+import { api, ApiError, type AlertSettings } from '@/services/api';
 import { mockApi, setMockLatency } from '@/services/api/mock';
 import { checkLlmHealth } from '@/services/llm/health';
 import { resetNotificationSetup } from '@/services/notifications';
@@ -175,6 +180,40 @@ describe('4.3 Spoken alerts', () => {
     await fireEvent.press(screen.getByLabelText(copy.headphones));
     expect(settings().headphones_only).toBe(false);
     expect(screen.getByText(copy.saveFailed)).toBeTruthy();
+  });
+
+  test('a refresh that answers after a change doesn’t put the old value back', async () => {
+    let answer!: (settings: AlertSettings) => void;
+    const before = { ...settings() };
+    jest
+      .spyOn(api, 'getAlertSettings')
+      .mockReturnValueOnce(new Promise<AlertSettings>((resolve) => (answer = resolve)));
+    // 4.3 refreshes on opening (useFocusEffect, stubbed here).
+    const refresh = refreshAlerts();
+    await render(<AlertsScreen />);
+    await fireEvent.press(screen.getByLabelText(copy.atHome));
+    expect(settings().only_at_home).toBe(true);
+    answer({ ...before, only_at_home: false });
+    await act(() => refresh);
+    expect(settings().only_at_home).toBe(true);
+  });
+
+  test('an earlier save’s late answer doesn’t undo a newer change', async () => {
+    const put = api.putAlertSettings.bind(api);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    jest
+      .spyOn(api, 'putAlertSettings')
+      .mockImplementationOnce(async (...args: Parameters<typeof api.putAlertSettings>) => {
+        const saved = await put(...args);
+        await held;
+        return saved;
+      });
+    const first = saveAlertSettings({ headphones_only: true });
+    await act(() => saveAlertSettings({ only_at_home: true }));
+    release();
+    await act(() => first);
+    expect(settings()).toMatchObject({ headphones_only: true, only_at_home: true });
   });
 
   test('a VIP’s switch turns it off; Add opens the editor', async () => {
