@@ -112,7 +112,7 @@ MODEL_NAME = "richardyoung/zephyr-7b-beta-abliterated"
 
 # Where the weights live. Set ZYPHER_MODEL_PATH in .env to put them elsewhere.
 MODEL_PATH = os.environ.get(
-    "ZYPHER_MODEL_PATH", r"C:\AI\Models\zephyr-7b-beta-abliterated"
+    "ZYPHER_MODEL_PATH", r"D:\AI\Models\zephyr-7b-beta-abliterated"
 )
 
 # The standing instructions. A 7B follows short, concrete rules far better

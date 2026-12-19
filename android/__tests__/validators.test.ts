@@ -30,12 +30,14 @@ describe('server address', () => {
     expect(checkServerUrl('ftp://aster.example.com', true)).toEqual({ ok: false, reason: 'https' });
   });
 
-  test('allows http only for localhost and 10.0.2.2 in dev', () => {
+  test('allows http only for localhost, 10.0.2.2 and home-network hosts in dev', () => {
     expect(checkServerUrl('http://localhost:8000', true).ok).toBe(true);
     expect(checkServerUrl('http://10.0.2.2:8000/', true)).toEqual({ ok: true, url: 'http://10.0.2.2:8000' });
+    expect(checkServerUrl('http://192.168.1.10:8000/', true)).toEqual({ ok: true, url: 'http://192.168.1.10:8000' });
+    expect(checkServerUrl('http://aster.local', true).ok).toBe(true);
     expect(checkServerUrl('http://localhost:8000', false)).toEqual({ ok: false, reason: 'https' });
     expect(checkServerUrl('http://10.0.2.2', false)).toEqual({ ok: false, reason: 'https' });
-    expect(checkServerUrl('http://192.168.1.20', true)).toEqual({ ok: false, reason: 'https' });
+    expect(checkServerUrl('http://192.168.1.20', false)).toEqual({ ok: false, reason: 'https' });
   });
 
   test('rejects empty and malformed input', () => {

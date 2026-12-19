@@ -254,7 +254,7 @@ Layout: StepHeader (step 1, back goes to 1.1), then content with gap 18:
 Server check: runs 600 ms after typing stops, and on blur. It calls `GET {server}/up` with a 5 s timeout (§6).
 - Checking: muted spinner and "Checking…" *(proposed)*
 - OK: accent `Check` and "Reachable · HTTPS · {ms} ms", with the input border in `accentBorder`
-- Not https: danger "Use an https:// address" *(proposed)*. Dev builds may allow `http://localhost` and `http://10.0.2.2`.
+- Not https: danger "Use an https:// address" *(proposed)*. Dev builds may allow `http://localhost`, `http://10.0.2.2` and home-network hosts (`192.168.x`, `10.x`, `172.16–31.x`, `.local`, `.lan`).
 - Failed: danger "Can't reach this server" *(proposed)*
 
 Sign in is enabled when the server is reachable, the email is valid and the password isn't empty. On success, follow §5 (an existing Owner goes to 2.2, otherwise to 1.3). Errors:
@@ -588,7 +588,7 @@ Goal: Welcome and Sign in look exactly like the canvas and behave as specified, 
 
 1. Build 1.1 per §4.1: BrandMark, the orb sized to the flexible area, the headline, four FeatureRows, the button and the caption, with the exact paddings and gaps.
 2. Build 1.2 per §4.2: StepHeader at step 1, title, callout, three fields, then the footer button and link.
-3. Server check: 600 ms debounce and on blur, with the four states in §4.2. Put the URL rules in src/features/first-run/validators.ts, with unit tests: https required; http only for localhost and 10.0.2.2 in __DEV__; trims spaces and trailing slashes.
+3. Server check: 600 ms debounce and on blur, with the four states in §4.2. Put the URL rules in src/features/first-run/validators.ts, with unit tests: https required; http only for localhost, 10.0.2.2 and home-network hosts (isPrivateHost) in __DEV__; trims spaces and trailing slashes.
 4. The Sign in button is enabled only as §4.2 says, busy while calling, maps errors to the copy in §4.2, and on success follows §5 (the mock decides whether an Owner exists).
 5. Register mode: the link swaps copy as §4.2 describes, with no layout change. Continue validates and pushes 1.3 with email and password in memory only.
 6. Keyboard: fields stay visible above the keyboard, Next moves from email to password, and Done on the password field submits.

@@ -12,8 +12,8 @@ export function normalizeServerUrl(input: string): string {
 }
 
 /**
- * 1.2 server address: https required; `http://localhost` and `http://10.0.2.2` only when
- * `allowDevHttp` (pass `__DEV__`).
+ * 1.2 server address: https required; plain http to `localhost`, `10.0.2.2` or a home-network
+ * host (isPrivateHost) only when `allowDevHttp` (pass `__DEV__`).
  */
 export function checkServerUrl(input: string, allowDevHttp: boolean): ServerUrlResult {
   const url = normalizeServerUrl(input);
@@ -23,7 +23,9 @@ export function checkServerUrl(input: string, allowDevHttp: boolean): ServerUrlR
   const scheme = match[1].toLowerCase();
   const host = match[2].toLowerCase();
   if (scheme === 'https') return { ok: true, url };
-  if (scheme === 'http' && allowDevHttp && DEV_HTTP_HOSTS.includes(host)) return { ok: true, url };
+  if (scheme === 'http' && allowDevHttp && (DEV_HTTP_HOSTS.includes(host) || isPrivateHost(host))) {
+    return { ok: true, url };
+  }
   return { ok: false, reason: 'https' };
 }
 
