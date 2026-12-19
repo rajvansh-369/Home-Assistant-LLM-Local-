@@ -78,7 +78,12 @@ export const voice = {
     listeningFor: (count: number) => `At home · listening for ${count} ${count === 1 ? 'VIP' : 'VIPs'}`,
     /** (proposed) */
     listening: 'At home · listening',
+    /** The second line follows the home PC (canvas: "Model ready · location on"). */
     body: 'Model ready · location on',
+    /** (proposed) */
+    bodyLoading: 'Model loading · location on',
+    /** (proposed) While checking, not answering or failed. */
+    bodyNotReady: 'Home server not ready · location on',
     pause: 'Pause 1 hour',
     /** (proposed) */
     resume: 'Resume',

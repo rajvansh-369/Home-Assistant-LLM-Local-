@@ -30,14 +30,21 @@ export function wakeAllowed({ session, mode, wakeWord, now = Date.now() }: WakeF
   return wakeWord && isUnlocked(session, now) && voiceAllowed(session?.profile) && isAtHome(mode);
 }
 
+/** The ongoing notification's second line: "Model ready" only when the home PC says so. */
+export function wakeBody(mode: HomeMode): string {
+  if (mode.kind === 'ready') return copy.wake.body;
+  if (mode.kind === 'loading') return copy.wake.bodyLoading;
+  return copy.wake.bodyNotReady;
+}
+
 /** What the service is told: the notification's words and when the session ends. */
-export function wakeConfig(session: Session, vips: VipContact[]) {
+export function wakeConfig(session: Session, vips: VipContact[], mode: HomeMode) {
   const listeningFor = session.profile.role === 'owner' ? vips.filter((v) => v.enabled).length : 0;
   return {
     copy: {
       channel: copy.wake.channel,
       title: listeningFor > 0 ? copy.wake.listeningFor(listeningFor) : copy.wake.listening,
-      body: copy.wake.body,
+      body: wakeBody(mode),
       pause: copy.wake.pause,
       resume: copy.wake.resume,
       settings: copy.wake.settings,
@@ -56,9 +63,10 @@ export function wakeConfig(session: Session, vips: VipContact[]) {
 export function syncWakeWord() {
   try {
     const { session } = useFirstRunStore.getState();
+    const { mode } = useHomeModeStore.getState();
     const want = wakeAllowed({
       session,
-      mode: useHomeModeStore.getState().mode,
+      mode,
       wakeWord: useVoiceSettings.getState().wakeWord,
     });
     const running = AsterSystem.wakeWordState().running;
@@ -67,7 +75,7 @@ export function syncWakeWord() {
       if (running) AsterSystem.stopWakeWord();
       return;
     }
-    const config = JSON.stringify(wakeConfig(session!, useAlertsStore.getState().vips));
+    const config = JSON.stringify(wakeConfig(session!, useAlertsStore.getState().vips, mode));
     if (running && config === lastConfig) return;
     // Android 14+: a microphone service starts only with Aster in front; a running one takes new
     // rules at any time.

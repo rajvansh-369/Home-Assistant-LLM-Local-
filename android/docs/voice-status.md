@@ -71,8 +71,11 @@ The AVD never finished the download (8 tries over 4 minutes), so no spoken turn 
 it; real phones with Google's speech services have the pack, or fetch it. With 3.6 closed the
 wake word service ran again; logcat held no token, password or PIN.
 
-Noticed, not changed: the ongoing notification says "Model ready" (the canvas's line) even when
-the home PC isn't answering. The AVD ran out of storage for a reinstall (`pm trim-caches` didn't
+Noticed on the emulator, fixed after it (19 Dec 2026): the ongoing notification said "Model
+ready" (the canvas's line) even when the home PC wasn't answering. Its second line now follows
+home mode: "Model ready · location on" when ready, "Model loading · location on" *(proposed)*
+while loading, otherwise "Home server not ready · location on" *(proposed)*; the running service
+takes the new words without restarting (`wakeBody` in `wake.ts`, Jest-tested). The AVD ran out of storage for a reinstall (`pm trim-caches` didn't
 help); the app was uninstalled and set up again.
 
 ## Device check (§10)

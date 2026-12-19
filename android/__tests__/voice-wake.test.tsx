@@ -18,12 +18,15 @@ import {
   resetWakeRuntime,
   syncWakeWord,
   wakeAllowed,
+  wakeBody,
   wakeConfig,
 } from '@/features/voice/wake';
 import type { VipContact } from '@/services/api';
 import { setMockLatency } from '@/services/api/mock';
 
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
+const READY = { kind: 'ready', busy: false } as const;
+
 jest.mock('@/features/home-mode/controller', () => ({ checkHomeMode: jest.fn(async () => {}) }));
 jest.mock('@/services/geofence', () => ({ isHomeGeofenceRunning: jest.fn(async () => true) }));
 jest.mock('expo-router', () => ({
@@ -96,13 +99,21 @@ describe('when it may listen', () => {
   });
 
   test('the notification counts the Owner’s enabled VIPs; the service learns when the session ends', () => {
-    const config = wakeConfig(session(), [vip(1), vip(2), vip(3, false)]);
+    const config = wakeConfig(session(), [vip(1), vip(2), vip(3, false)], READY);
     expect(config.copy.title).toBe('At home · listening for 2 VIPs');
     expect(config.copy.body).toBe(copy.wake.body);
     expect(config.lockAt).toBe(Date.parse(session().expiresAt));
-    expect(wakeConfig(session(), []).copy.title).toBe(copy.wake.listening);
+    expect(wakeConfig(session(), [], READY).copy.title).toBe(copy.wake.listening);
     const member: Session = { ...session(), profile: { ...session().profile, role: 'member' } };
-    expect(wakeConfig(member, [vip(1)]).copy.title).toBe(copy.wake.listening);
+    expect(wakeConfig(member, [vip(1)], READY).copy.title).toBe(copy.wake.listening);
+  });
+
+  test('the notification says "Model ready" only when the home PC is ready', () => {
+    expect(wakeBody({ kind: 'ready', busy: true })).toBe(copy.wake.body);
+    expect(wakeBody({ kind: 'loading' })).toBe(copy.wake.bodyLoading);
+    expect(wakeBody({ kind: 'noServer' })).toBe(copy.wake.bodyNotReady);
+    expect(wakeBody({ kind: 'checking' })).toBe(copy.wake.bodyNotReady);
+    expect(wakeBody({ kind: 'failed', error: 'x' })).toBe(copy.wake.bodyNotReady);
   });
 });
 
@@ -117,6 +128,16 @@ describe('the controller', () => {
     act(() => useAlertsStore.setState({ vips: [vip(1)] }));
     expect(AsterSystem.startWakeWord).toHaveBeenCalledTimes(2);
     expect(wake().config!.copy.title).toBe('At home · listening for 1 VIP');
+    expect(wake().starts).toBe(1);
+  });
+
+  test('the running service follows the home PC: "Model ready" only while it is', () => {
+    expect(wake().config!.copy.body).toBe(copy.wake.body);
+    act(() => useHomeModeStore.setState({ mode: { kind: 'noServer' } }));
+    expect(wake().running).toBe(true);
+    expect(wake().config!.copy.body).toBe(copy.wake.bodyNotReady);
+    act(() => useHomeModeStore.setState({ mode: READY }));
+    expect(wake().config!.copy.body).toBe(copy.wake.body);
     expect(wake().starts).toBe(1);
   });
 

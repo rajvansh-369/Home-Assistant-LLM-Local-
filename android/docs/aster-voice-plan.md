@@ -165,7 +165,7 @@ listen's session), `stopListening()`, `cancelListening()`, `speakQueued(text, id
 | Notification | Change |
 |---|---|
 | VIP missed (native) | "Reply" becomes "Reply by voice" (canvas), opening 3.6 for the thread |
-| Ongoing (wake word service) *(new)* | "At home · listening for {n} VIPs" (or "At home · listening" *(proposed)* with no VIPs) / "Model ready · location on"; "Pause 1 hour", "Settings". Channel `listening` "Listening at home" *(proposed)*, silent, low importance |
+| Ongoing (wake word service) *(new)* | "At home · listening for {n} VIPs" (or "At home · listening" *(proposed)* with no VIPs) / "Model ready · location on" (while loading "Model loading · location on" *(proposed)*, otherwise "Home server not ready · location on" *(proposed)*); "Pause 1 hour", "Settings". Channel `listening` "Listening at home" *(proposed)*, silent, low importance |
 
 ### 5.1 Settings: Voice (profiles with `voice_enabled`)
 
